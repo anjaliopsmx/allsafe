@@ -14,12 +14,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Random;
 
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
+import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import infosecadventures.allsafe.R;
@@ -32,10 +34,22 @@ public class WeakCryptography extends Fragment {
     public static String encrypt(String value) {
         try {
             SecretKeySpec secretKeySpec = new SecretKeySpec(KEY.getBytes(StandardCharsets.UTF_8), "AES");
-            Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5PADDING");
-            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec);
+            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5PADDING");
+            
+            // Generate a secure random IV
+            byte[] iv = new byte[16]; // AES block size is 16 bytes
+            SecureRandom.getInstanceStrong().nextBytes(iv);
+            IvParameterSpec ivSpec = new IvParameterSpec(iv);
+            
+            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, ivSpec);
             byte[] encrypted = cipher.doFinal(value.getBytes());
-            return new String(encrypted);
+            
+            // Prepend IV to encrypted data
+            byte[] encryptedWithIv = new byte[iv.length + encrypted.length];
+            System.arraycopy(iv, 0, encryptedWithIv, 0, iv.length);
+            System.arraycopy(encrypted, 0, encryptedWithIv, iv.length, encrypted.length);
+            
+            return new String(encryptedWithIv);
         } catch (
                 NoSuchPaddingException |
                         NoSuchAlgorithmException |
